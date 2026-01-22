@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Reminder {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  completed   Boolean  @default(false)
+  priority    Int      @default(1) // 1=low, 2=medium, 3=high, 4=urgent
+  dueDate     DateTime?
+  dueTime     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Source tracking
+  source      String   // "todoist" or "apple"
+  sourceId    String   // ID from the source service
+
+  // Relationships
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id])
+
+  labels      Label[]  @relation("ReminderLabels")
+
+  // Recurring information
+  recurring   String?  // RRULE format
+  parentId    String?  // For recurring instances
+
+  @@unique([source, sourceId])
+  @@index([projectId])
+  @@index([completed])
+  @@index([dueDate])
+}
+
+model Project {
+  id        String     @id @default(cuid())
+  name      String
+  color     String?
+  source    String     // "todoist" or "apple" or "local"
+  sourceId  String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  reminders Reminder[]
+
+  @@unique([source, sourceId])
+}
+
+model Label {
+  id        String     @id @default(cuid())
+  name      String
+  color     String?
+  source    String     // "todoist" or "apple" or "local"
+  sourceId  String?
+
+  reminders Reminder[] @relation("ReminderLabels")
+
+  @@unique([source, sourceId])
+}
+
+model SyncStatus {
+  id            String   @id @default(cuid())
+  source        String   @unique // "todoist" or "apple"
+  lastSyncAt    DateTime @default(now())
+  syncToken     String?  // For incremental sync
+  enabled       Boolean  @default(true)
+}
+
+model UserSettings {
+  id                String   @id @default(cuid())
+  todoistToken      String?
+  appleCalDavUrl    String?
+  appleUsername     String?
+  applePassword     String?
+  syncInterval      Int      @default(300) // seconds
+  defaultView       String   @default("all") // "all", "today", "upcoming", "project"
+  theme             String   @default("system") // "light", "dark", "system"
+  notificationsEnabled Boolean @default(true)
+  updatedAt         DateTime @updatedAt
+}
